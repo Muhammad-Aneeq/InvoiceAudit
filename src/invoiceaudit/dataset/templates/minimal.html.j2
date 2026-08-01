@@ -1,0 +1,74 @@
+{# Template 3 of 3: minimal sans-serif.
+   The important variation: TAX IS PRINTED ABOVE THE SUBTOTAL, which inverts the
+   usual reading order. An extractor that locates "the number just above the
+   total" will pick up the subtotal as tax and vice versa — exactly the
+   tax/total confusion V4 exists to catch. Also uses small print for the line
+   table (FR-8.4: legible but hard). #}
+<style>
+  @page { size: Letter; margin: 22mm 20mm; }
+  body {
+    font-family: "Liberation Sans", "DejaVu Sans", sans-serif;
+    font-size: 8.5pt;
+    color: #222;
+    line-height: 1.5;
+  }
+  .top { margin-bottom: 14mm; }
+  .vendor { font-size: 12pt; font-weight: 600; letter-spacing: 0.3pt; }
+  .ref { color: #888; font-size: 8pt; margin-top: 1mm; }
+  .cols { display: flex; gap: 14mm; margin-bottom: 9mm; font-size: 8pt; }
+  .cols div span { display: block; color: #999; font-size: 7pt; text-transform: uppercase; letter-spacing: 0.5pt; }
+  table.items { width: 100%; border-collapse: collapse; font-size: 7.8pt; }
+  table.items td { padding: 1.3mm 0; }
+  table.items tr + tr td { border-top: 0.3pt solid #eee; }
+  .num { text-align: right; white-space: nowrap; }
+  .sums { margin-top: 8mm; width: 52mm; margin-left: auto; font-size: 8pt; }
+  .sums table { width: 100%; border-collapse: collapse; }
+  .sums td { padding: 1.1mm 0; }
+  .sums .lbl { color: #999; }
+  .sums tr.final td { border-top: 0.8pt solid #222; padding-top: 2mm; font-weight: 600; font-size: 10pt; }
+  .note { margin-top: 18mm; color: #aaa; font-size: 7pt; }
+</style>
+
+<div class="top">
+  <div class="vendor">{{ record.vendor_name }}</div>
+  <div class="ref">Invoice {{ record.invoice_number }}</div>
+</div>
+
+<div class="cols">
+  <div><span>Issued</span>{{ record.invoice_date.strftime('%Y-%m-%d') }}</div>
+  <div><span>Due</span>{% if record.due_date %}{{ record.due_date.strftime('%Y-%m-%d') }}{% else %}on receipt{% endif %}</div>
+  <div><span>Currency</span>{{ record.currency }}</div>
+</div>
+
+<table class="items">
+  {% for item in record.line_items %}
+  <tr>
+    <td>{{ item.description }}</td>
+    {% if has_quantities %}
+    <td class="num" style="width: 14mm;">{{ fmt_qty(item.quantity) }}</td>
+    <td class="num" style="width: 22mm;">{% if item.unit_price is not none %}{{ fmt(item.unit_price) }}{% endif %}</td>
+    {% endif %}
+    <td class="num" style="width: 26mm;">{{ fmt(item.amount) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<div class="sums">
+  <table>
+    {# Tax deliberately printed FIRST — see the note at the top of this file. #}
+    <tr>
+      <td class="lbl">Tax</td>
+      <td class="num">{{ fmt(record.tax_amount) }}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Subtotal</td>
+      <td class="num">{{ fmt(record.subtotal) }}</td>
+    </tr>
+    <tr class="final">
+      <td class="lbl">Total</td>
+      <td class="num">{{ currency_symbol }}{{ fmt(record.total) }}</td>
+    </tr>
+  </table>
+</div>
+
+<div class="note">Synthetic document generated for testing purposes.</div>

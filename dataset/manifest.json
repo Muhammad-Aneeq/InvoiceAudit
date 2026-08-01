@@ -1,0 +1,66 @@
+{
+  "seed": 20260401,
+  "count": 15,
+  "documents": [
+    {
+      "stem": "synth_000",
+      "template": "modern.html.j2"
+    },
+    {
+      "stem": "synth_001",
+      "template": "traditional.html.j2"
+    },
+    {
+      "stem": "synth_002",
+      "template": "minimal.html.j2"
+    },
+    {
+      "stem": "synth_003",
+      "template": "modern.html.j2"
+    },
+    {
+      "stem": "synth_004",
+      "template": "traditional.html.j2"
+    },
+    {
+      "stem": "synth_005",
+      "template": "minimal.html.j2"
+    },
+    {
+      "stem": "synth_006",
+      "template": "modern.html.j2"
+    },
+    {
+      "stem": "synth_007",
+      "template": "traditional.html.j2"
+    },
+    {
+      "stem": "synth_008",
+      "template": "minimal.html.j2"
+    },
+    {
+      "stem": "synth_009",
+      "template": "modern.html.j2"
+    },
+    {
+      "stem": "synth_010",
+      "template": "traditional.html.j2"
+    },
+    {
+      "stem": "synth_011",
+      "template": "minimal.html.j2"
+    },
+    {
+      "stem": "synth_012",
+      "template": "modern.html.j2"
+    },
+    {
+      "stem": "synth_013",
+      "template": "traditional.html.j2"
+    },
+    {
+      "stem": "synth_014",
+      "template": "minimal.html.j2"
+    }
+  ]
+}

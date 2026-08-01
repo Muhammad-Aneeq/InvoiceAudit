@@ -1,0 +1,97 @@
+{# Template 2 of 3: dense traditional layout.
+   Fully ruled table borders, totals in a FOOTER row inside the line table
+   rather than a separate right-aligned block, serif type, tighter leading.
+   The footer-totals arrangement is deliberate: it puts the subtotal inside the
+   same visual structure as the line items, which is a known source of
+   extractor confusion. #}
+<style>
+  @page { size: Letter; margin: 14mm 12mm; }
+  body { font-family: "DejaVu Serif", serif; font-size: 9pt; color: #000; }
+  .hdr { border: 1.5pt solid #000; padding: 3mm; margin-bottom: 5mm; }
+  .hdr table { width: 100%; border-collapse: collapse; }
+  .hdr td { vertical-align: top; font-size: 9pt; }
+  .vendor { font-size: 14pt; font-weight: bold; }
+  .tag { text-align: right; font-size: 11pt; font-weight: bold; letter-spacing: 1pt; }
+  .kv { margin-top: 3mm; }
+  .kv span { display: inline-block; }
+  .kv .k { color: #000; font-weight: bold; }
+  table.grid { width: 100%; border-collapse: collapse; }
+  table.grid th, table.grid td { border: 0.6pt solid #000; padding: 1.6mm 2mm; }
+  table.grid th {
+    background: #e8e8e8;
+    font-size: 8pt;
+    text-transform: uppercase;
+    text-align: left;
+  }
+  .num { text-align: right; white-space: nowrap; }
+  tr.sub td, tr.tax td { font-size: 9pt; }
+  tr.grand td { font-weight: bold; font-size: 10.5pt; background: #f0f0f0; }
+  .terms { margin-top: 6mm; font-size: 7.5pt; border-top: 0.6pt solid #000; padding-top: 2mm; }
+</style>
+
+<div class="hdr">
+  <table>
+    <tr>
+      <td>
+        <div class="vendor">{{ record.vendor_name }}</div>
+        <div>Unit 7, Trade Estate &middot; VAT REG 88-4471-02</div>
+      </td>
+      <td class="tag">TAX INVOICE<br>{{ record.invoice_number }}</td>
+    </tr>
+  </table>
+  <div class="kv">
+    <span class="k">Date of issue:</span>
+    <span>{{ record.invoice_date.strftime('%d/%m/%Y') }}</span>
+    &nbsp;&nbsp;|&nbsp;&nbsp;
+    <span class="k">Terms:</span>
+    <span>{% if record.due_date %}Net, due {{ record.due_date.strftime('%d/%m/%Y') }}{% else %}Due on receipt{% endif %}</span>
+    &nbsp;&nbsp;|&nbsp;&nbsp;
+    <span class="k">Currency:</span>
+    <span>{{ record.currency }}</span>
+  </div>
+</div>
+
+<table class="grid">
+  <thead>
+    <tr>
+      <th style="width: 8mm;">#</th>
+      <th>Item / service</th>
+      {% if has_quantities %}
+      <th class="num" style="width: 16mm;">Qty</th>
+      <th class="num" style="width: 26mm;">Rate</th>
+      {% endif %}
+      <th class="num" style="width: 30mm;">Net amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in record.line_items %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ item.description }}</td>
+      {% if has_quantities %}
+      <td class="num">{{ fmt_qty(item.quantity) }}</td>
+      <td class="num">{% if item.unit_price is not none %}{{ fmt(item.unit_price) }}{% endif %}</td>
+      {% endif %}
+      <td class="num">{{ fmt(item.amount) }}</td>
+    </tr>
+    {% endfor %}
+    {% set span = 4 if has_quantities else 2 %}
+    <tr class="sub">
+      <td colspan="{{ span }}" class="num">Net total</td>
+      <td class="num">{{ fmt(record.subtotal) }}</td>
+    </tr>
+    <tr class="tax">
+      <td colspan="{{ span }}" class="num">Tax</td>
+      <td class="num">{{ fmt(record.tax_amount) }}</td>
+    </tr>
+    <tr class="grand">
+      <td colspan="{{ span }}" class="num">AMOUNT PAYABLE ({{ record.currency }})</td>
+      <td class="num">{{ fmt(record.total) }}</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="terms">
+  Remittance to be made quoting invoice {{ record.invoice_number }}. Interest is
+  chargeable on overdue balances. Synthetic document, generated for testing.
+</div>

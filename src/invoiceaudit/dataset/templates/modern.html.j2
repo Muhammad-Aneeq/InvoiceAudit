@@ -1,0 +1,117 @@
+{# Template 1 of 3: clean modern layout, right-aligned totals block.
+   Rendered from ground truth that already exists — see generate.py. #}
+<style>
+  @page { size: Letter; margin: 18mm 16mm; }
+  body {
+    font-family: "DejaVu Sans", sans-serif;
+    font-size: 10pt;
+    color: #1a1a1a;
+  }
+  .masthead { display: flex; justify-content: space-between; align-items: flex-start; }
+  .vendor { font-size: 19pt; font-weight: bold; letter-spacing: -0.4pt; }
+  .vendor-sub { color: #666; font-size: 8.5pt; margin-top: 2mm; }
+  .doc-type {
+    text-align: right;
+    font-size: 22pt;
+    font-weight: bold;
+    color: #b8b8b8;
+    letter-spacing: 2pt;
+  }
+  .meta { margin-top: 10mm; width: 100%; border-collapse: collapse; }
+  .meta td { padding: 1.2mm 0; font-size: 9.5pt; }
+  .meta .label { color: #777; width: 34mm; }
+  table.lines { width: 100%; border-collapse: collapse; margin-top: 11mm; }
+  table.lines th {
+    text-align: left;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.6pt;
+    color: #777;
+    border-bottom: 1.2pt solid #1a1a1a;
+    padding: 0 0 2mm 0;
+  }
+  table.lines td { padding: 3mm 0; border-bottom: 0.4pt solid #e2e2e2; }
+  .num { text-align: right; white-space: nowrap; }
+  .totals { margin-top: 7mm; width: 100%; }
+  .totals table { margin-left: auto; border-collapse: collapse; min-width: 68mm; }
+  .totals td { padding: 1.8mm 0 1.8mm 9mm; }
+  .totals .k { color: #555; }
+  .totals .v { text-align: right; white-space: nowrap; }
+  .totals tr.grand td {
+    border-top: 1.2pt solid #1a1a1a;
+    padding-top: 2.6mm;
+    font-weight: bold;
+    font-size: 12pt;
+  }
+  .footer { margin-top: 16mm; font-size: 8pt; color: #999; }
+</style>
+
+<div class="masthead">
+  <div>
+    <div class="vendor">{{ record.vendor_name }}</div>
+    <div class="vendor-sub">
+      41 Harbour Way &middot; Suite 300<br>
+      accounts@{{ record.vendor_name.split(' ')[0]|lower }}.example
+    </div>
+  </div>
+  <div class="doc-type">INVOICE</div>
+</div>
+
+<table class="meta">
+  <tr>
+    <td class="label">Invoice number</td><td><strong>{{ record.invoice_number }}</strong></td>
+    <td class="label">Invoice date</td><td>{{ record.invoice_date.strftime('%d %B %Y') }}</td>
+  </tr>
+  <tr>
+    <td class="label">Currency</td><td>{{ record.currency }}</td>
+    <td class="label">Payment due</td>
+    <td>{% if record.due_date %}{{ record.due_date.strftime('%d %B %Y') }}{% else %}On receipt{% endif %}</td>
+  </tr>
+</table>
+
+<table class="lines">
+  <thead>
+    <tr>
+      <th>Description</th>
+      {% if has_quantities %}
+      <th class="num">Qty</th>
+      <th class="num">Unit price</th>
+      {% endif %}
+      <th class="num">Amount</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in record.line_items %}
+    <tr>
+      <td>{{ item.description }}</td>
+      {% if has_quantities %}
+      <td class="num">{{ fmt_qty(item.quantity) }}</td>
+      <td class="num">{% if item.unit_price is not none %}{{ currency_symbol }}{{ fmt(item.unit_price) }}{% endif %}</td>
+      {% endif %}
+      <td class="num">{{ currency_symbol }}{{ fmt(item.amount) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="totals">
+  <table>
+    <tr>
+      <td class="k">Subtotal</td>
+      <td class="v">{{ currency_symbol }}{{ fmt(record.subtotal) }}</td>
+    </tr>
+    <tr>
+      <td class="k">Tax</td>
+      <td class="v">{{ currency_symbol }}{{ fmt(record.tax_amount) }}</td>
+    </tr>
+    <tr class="grand">
+      <td class="k">Total due</td>
+      <td class="v">{{ currency_symbol }}{{ fmt(record.total) }}</td>
+    </tr>
+  </table>
+</div>
+
+<div class="footer">
+  Payment via bank transfer, quoting {{ record.invoice_number }}.
+  Registered in Delaware. This is a synthetic document generated for testing.
+</div>

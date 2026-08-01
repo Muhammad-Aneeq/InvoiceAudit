@@ -1,0 +1,29 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: invoiceaudit:dev
+    working_dir: /workspace
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Source lives on the mount; the venv must not.
+      PYTHONPATH: /workspace/src
+    volumes:
+      # Live source edits, no rebuild.
+      - ./src:/workspace/src
+      - ./tests:/workspace/tests
+      - ./config.toml:/workspace/config.toml
+      # Artifacts land on the host where they can be opened.
+      - ./dataset:/workspace/dataset
+      - ./output:/workspace/output
+      - ./eval:/workspace/eval
+      # Named volume keeps the container's venv from being shadowed by a
+      # host-side .venv, and survives rebuilds.
+      - venv:/opt/venv
+    tty: true
+
+volumes:
+  venv:

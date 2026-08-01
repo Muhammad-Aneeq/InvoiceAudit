@@ -1,0 +1,31 @@
+# Secrets — never commit (NFR-7)
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+
+# Generated artifacts
+output/
+eval/report.md
+dataset/documents/
+dataset/labels/
+
+# Keep the dataset directory structure itself
+!dataset/documents/.gitkeep
+!dataset/labels/.gitkeep
+
+# OS
+Thumbs.db
+.DS_Store

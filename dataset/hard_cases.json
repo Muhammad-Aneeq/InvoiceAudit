@@ -1,0 +1,72 @@
+{
+  "cases": [
+    {
+      "stem": "hard_transposed_subtotal",
+      "template": "modern.html.j2",
+      "note": "Printed subtotal 1,410.00 is a digit transposition of the true line sum 1,140.00. A correct extraction fires V1 with the transposition hint. Drives the M2 acceptance test.",
+      "expects_violations": [
+        "V1_LINE_SUM"
+      ],
+      "degrade": false
+    },
+    {
+      "stem": "hard_fiat_bait",
+      "template": "minimal.html.j2",
+      "note": "Internally consistent, but 14 small-print lines with 3/8 and 4/9 digits invite a line-item misread under degradation. The subtotal is CORRECT, so a misread makes the line items the wrong side of V1 and the cheapest repair is to overwrite the subtotal. This is the document FR-4.9 exists for.",
+      "expects_violations": [],
+      "degrade": true
+    },
+    {
+      "stem": "hard_tax_total_swap",
+      "template": "minimal.html.j2",
+      "note": "Tax and total are printed in each other's slots. Fires V3 and V4; the minimal template's tax-above-subtotal ordering is what makes this misreading plausible in the first place.",
+      "expects_violations": [
+        "V3_TOTAL",
+        "V4_TAX_PLAUSIBILITY"
+      ],
+      "degrade": false
+    },
+    {
+      "stem": "hard_zero_tax",
+      "template": "modern.html.j2",
+      "note": "Zero tax \u2014 V4's skip path and a V3 edge case.",
+      "expects_violations": [],
+      "degrade": false
+    },
+    {
+      "stem": "hard_credit_line",
+      "template": "traditional.html.j2",
+      "note": "Two negative lines whose descriptions name them as a credit and a discount. V6 must permit both; a naive amounts-must-be-positive rule would reject a perfectly valid invoice.",
+      "expects_violations": [],
+      "degrade": false
+    },
+    {
+      "stem": "hard_non_usd_eur",
+      "template": "traditional.html.j2",
+      "note": "EUR at 20% VAT, rendered in EU format (1.234,56). Exercises the money parser's other separator branch end to end, and V2 since quantities are present.",
+      "expects_violations": [],
+      "degrade": false
+    },
+    {
+      "stem": "hard_multipage",
+      "template": "traditional.html.j2",
+      "note": "40 line items spanning multiple pages, with totals on the last page. Tests FR-1.4 (all pages = one invoice) and the 'capture every line' instruction under real pressure.",
+      "expects_violations": [],
+      "degrade": false
+    },
+    {
+      "stem": "hard_high_value",
+      "template": "modern.html.j2",
+      "note": "Total far above the 10,000 materiality threshold; must route to REVIEW even when perfectly extracted.",
+      "expects_violations": [],
+      "degrade": false
+    },
+    {
+      "stem": "hard_dense_small_print",
+      "template": "minimal.html.j2",
+      "note": "22 lines at 7.8pt with reference numbers adjacent to amounts. Legible but hard (FR-8.4) \u2014 without documents like this the crop tool cannot be exercised and the FR-5.3 ablation arm measures nothing.",
+      "expects_violations": [],
+      "degrade": true
+    }
+  ]
+}
