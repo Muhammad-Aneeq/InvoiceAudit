@@ -98,8 +98,14 @@ class TestM1Gate:
         assert not isinstance(payload["subtotal"], float)
 
         # Cost was computed with Decimal arithmetic and recorded in the summary.
+        # Expected value derives from the shipped config's rates so the gate
+        # doesn't break every time the configured model (and pricing) changes;
+        # what it pins is exact-Decimal cost math, not a particular rate card.
+        from invoiceaudit.config import load_config
+
+        pricing = load_config(Path("config.toml")).pricing
         summary = json.loads((out / "run_summary.json").read_text(encoding="utf-8"))
-        assert summary["estimated_cost_usd"] == "0.00138"
+        assert summary["estimated_cost_usd"] == str(pricing.cost(3300, 600))
         assert summary["auto_accepted"] == 1
 
     def test_no_float_appears_anywhere_in_the_money_paths(

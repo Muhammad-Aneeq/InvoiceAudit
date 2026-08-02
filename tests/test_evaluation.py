@@ -575,6 +575,35 @@ class TestRunEvaluation:
         result = run_evaluation(root, stub, Config(), today=TODAY)
         assert "agentic_notools" in result.arms
 
+    def test_arm_configs_are_bound_into_the_extractor(self, tmp_path: Path):
+        """Each arm's config must reach the extractor, not just `run_agent`.
+
+        Regression guard: tool availability is decided inside the extractor
+        from the config IT holds, so a runner that only varied the config
+        passed to `run_agent` left the no-tools ablation arm running with
+        tools silently enabled (found on a live run — the ablation measured
+        nothing but sampling noise).
+        """
+
+        class _RecordingStub(StubExtractor):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.bound_configs: list[Config] = []
+
+            def with_config(self, cfg: Config) -> "StubExtractor":
+                self.bound_configs.append(cfg)
+                return self
+
+        root = _dataset(tmp_path, 1)
+        stub = _RecordingStub([make_record(invoice_number="NW-0")], repeat_last=True)
+        run_evaluation(root, stub, Config(), today=TODAY)
+
+        assert len(stub.bound_configs) == 3  # baseline, agentic, notools
+        baseline_cfg, agentic_cfg, notools_cfg = stub.bound_configs
+        assert baseline_cfg.agent.max_iterations == 0  # FR-4.7 single-pass
+        assert agentic_cfg.agent.tools_enabled is True
+        assert notools_cfg.agent.tools_enabled is False  # FR-5.3 ablation
+
     def test_each_arm_gets_its_own_duplicate_state(self, tmp_path: Path):
         """Sharing `seen` would make arm 2 report arm 1's documents as dupes."""
         root = _dataset(tmp_path, 2)

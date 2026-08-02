@@ -629,3 +629,35 @@ class TestStubExtractor:
         from invoiceaudit.extract.base import VisionExtractor
 
         assert isinstance(StubExtractor([]), VisionExtractor)
+
+    def test_with_config_is_a_noop_returning_self(self):
+        stub = StubExtractor([make_record()])
+        assert stub.with_config(Config()) is stub
+
+
+class TestWithConfig:
+    """`with_config` is the per-arm binding seam the eval runner relies on.
+
+    Regression guard for a live-run bug: the runner varied the config passed
+    to `run_agent` but reused one extractor, so the no-tools ablation arm ran
+    with the crop tool silently still enabled.
+    """
+
+    def test_returns_a_new_extractor_bound_to_the_new_config(self):
+        extractor, client = _extractor([])
+        rebound = extractor.with_config(Config().without_tools())
+        assert rebound is not extractor
+        assert rebound._cfg.agent.tools_enabled is False
+        assert extractor._cfg.agent.tools_enabled is True  # original untouched
+
+    def test_reuses_the_existing_client(self):
+        extractor, client = _extractor([])
+        rebound = extractor.with_config(Config().without_tools())
+        assert rebound._client is client
+
+    def test_rebound_extractor_offers_no_tools(self, pages):
+        """End to end through extract(): the request must carry no tool schema."""
+        extractor, client = _extractor([_Response(_extracted())])
+        rebound = extractor.with_config(Config().without_tools())
+        rebound.extract(pages)
+        assert "tools" not in client.requests[0]

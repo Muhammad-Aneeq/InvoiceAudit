@@ -56,14 +56,18 @@ class TestRepoConfigLoads:
     def test_committed_config_is_valid(self):
         """The shipped config.toml must actually parse."""
         cfg = load_config(REPO_CONFIG)
-        assert cfg.model.name == "gpt-5.6-luna"
-        assert cfg.model.image_detail == "high"
+        # Degradation experiment: weak model + low detail + 90 DPI, to induce
+        # the misreads the repair loop exists to fix.
+        assert cfg.model.name == "gpt-5.4-nano"
+        assert cfg.model.image_detail == "low"
+        assert cfg.ingestion.dpi == 90
         assert cfg.validation.date_min == date(2000, 1, 1)
         assert cfg.pricing.input_per_mtok == Decimal("0.20")
 
     def test_pricing_matches_the_configured_model(self):
         """A stale rate silently misreports every cost figure we publish."""
         expected = {
+            "gpt-5.4-nano": (Decimal("0.20"), Decimal("1.25")),
             "gpt-5.6-luna": (Decimal("0.20"), Decimal("1.20")),
             "gpt-5.6-terra": (Decimal("2.00"), Decimal("12.00")),
             "gpt-5.6-sol": (Decimal("5.00"), Decimal("30.00")),

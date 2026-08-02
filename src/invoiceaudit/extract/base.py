@@ -16,8 +16,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
+from typing import TYPE_CHECKING
+
 from invoiceaudit.ingestion import PageImage
 from invoiceaudit.models import InvoiceRecord, ToolCall
+
+if TYPE_CHECKING:
+    from invoiceaudit.config import Config
 
 
 class ExtractionError(Exception):
@@ -64,6 +69,18 @@ class VisionExtractor(Protocol):
         """
         ...
 
+    def with_config(self, cfg: Config) -> VisionExtractor:
+        """Return an extractor bound to `cfg` instead of the one it holds.
+
+        The eval runner varies config per arm (single-pass, no-tools ablation)
+        while reusing one provider connection. Tool availability is decided
+        *inside* the extractor from its own config, so an arm that only swaps
+        the config passed to `run_agent` would silently keep tools enabled —
+        the ablation arm would measure nothing. Rebinding is therefore part of
+        the seam's contract, not an implementation nicety.
+        """
+        ...
+
 
 class StubExtractor:
     """Scripted extractor for testing the loop without a network.
@@ -99,6 +116,14 @@ class StubExtractor:
     @property
     def call_count(self) -> int:
         return len(self.calls)
+
+    def with_config(self, cfg: Config) -> StubExtractor:
+        """Scripted outcomes are config-independent; rebinding is a no-op.
+
+        The runner still calls this once per arm, so tests that need to see
+        which configs the runner bound should subclass and record `cfg`.
+        """
+        return self
 
     def extract(
         self,

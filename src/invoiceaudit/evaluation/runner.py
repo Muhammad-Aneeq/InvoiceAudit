@@ -106,13 +106,18 @@ def _run_arm(
 ) -> ArmResult:
     from invoiceaudit.agent import run_agent
 
+    # Bind the arm's config INTO the extractor, not just into run_agent: the
+    # extractor decides tool availability from the config it holds, so without
+    # this the no-tools ablation arm runs with tools silently still enabled.
+    arm_extractor = extractor.with_config(cfg)
+
     seen: set[tuple[str, str]] = set()  # per-arm, never shared
     outcomes: list[DocumentOutcome] = []
     taxonomies: list[dict[str, int]] = []
 
     for item in documents:
         pages = pages_by_stem[item.stem]
-        agent = run_agent(pages, extractor, frozenset(seen), cfg, today=today)
+        agent = run_agent(pages, arm_extractor, frozenset(seen), cfg, today=today)
 
         if agent.repair_outcome == "extraction_failed":
             result = PipelineResult(

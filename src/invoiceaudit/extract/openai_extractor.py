@@ -56,6 +56,15 @@ class OpenAIExtractor:
         self._cfg = cfg
         self._client = client if client is not None else self._build_client(cfg, api_key)
 
+    def with_config(self, cfg: Config) -> OpenAIExtractor:
+        """Rebind to `cfg`, reusing the existing client connection.
+
+        `extract()` reads tool availability and image detail from `self._cfg`,
+        so per-arm eval configs must be bound here — passing them only to
+        `run_agent` leaves this extractor on the config it was built with.
+        """
+        return OpenAIExtractor(cfg, client=self._client)
+
     @staticmethod
     def _build_client(cfg: Config, api_key: str | None) -> Any:
         from openai import OpenAI  # imported lazily so tests need no key

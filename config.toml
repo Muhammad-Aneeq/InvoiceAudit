@@ -10,17 +10,18 @@
 
 [model]
 provider = "openai"
-# gpt-5.6-luna  $0.20/$1.20  <- current
+# gpt-5.4-nano  $0.20/$1.25  <- current (degradation experiment: weak model + low detail)
+# gpt-5.6-luna  $0.20/$1.20      baseline used for the first eval run
 # gpt-5.6-terra $2.00/$12.00     balanced; the eventual default for real eval runs
 # gpt-5.6-sol   $5.00/$30.00     quality-comparison arm
 # IMPORTANT: changing this means changing [pricing] below to match, or every
 # cost figure in run_summary.json and the eval report is silently wrong.
-name = "gpt-5.6-luna"
-image_detail = "high"              # line-item text is small; "low" costs accuracy
+name = "gpt-5.4-nano"
+image_detail = "low"               # DELIBERATELY degraded (was "high") to induce misreads
 max_retries = 3                    # FR-2.6
 
 [ingestion]
-dpi = 175                          # FR-1.3 range is 150-200
+dpi = 90                           # DELIBERATELY below FR-1.3's 150-200 (was 175) to induce misreads
 max_image_edge = 2400
 
 [validation]
@@ -43,11 +44,12 @@ warnings_route_to_review = true    # FR-6.1 step 5 policy
 [pricing]
 # Rates for the CONFIGURED model above, per million tokens. Used for the FR-7.3
 # cost estimate; the eval report cites measured figures from run_summary.json.
-#   luna  $0.20 / $1.20   <- current
+#   nano  $0.20 / $1.25   <- current
+#   luna  $0.20 / $1.20
 #   terra $2.00 / $12.00
 #   sol   $5.00 / $30.00
 input_per_mtok = "0.20"
-output_per_mtok = "1.20"
+output_per_mtok = "1.25"
 
 [eval]
 comparison_tolerance = "0.01"      # fidelity vs ground truth; NOT amount_tolerance
