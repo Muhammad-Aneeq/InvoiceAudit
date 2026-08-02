@@ -185,6 +185,27 @@ def evaluate(
     typer.secho(f"\nreport: {report_path}\nmetrics: {raw_path}", fg=typer.colors.GREEN)
 
 
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port for the HTTP API.")] = 8043,
+    config_path: Annotated[
+        Path | None, typer.Option("--config", help="Path to config.toml.")
+    ] = None,
+) -> None:
+    """Serve the HTTP API (and the built frontend, if frontend/dist exists).
+
+    Set INVOICEAUDIT_STUB_EXTRACTOR=1 to serve scripted extractions with no
+    API key and no spend — demo and E2E mode.
+    """
+    import uvicorn
+
+    from invoiceaudit.api import create_app
+
+    cfg = _load(config_path)
+    uvicorn.run(create_app(cfg=cfg), host=host, port=port)
+
+
 def _fmt_pct(value: float | None) -> str:
     return "n/a" if value is None else f"{value * 100:.1f}%"
 
