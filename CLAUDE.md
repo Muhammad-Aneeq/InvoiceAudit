@@ -4,11 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-No code yet. Three documents:
+**Built and tested.** All four milestones (M1–M4) landed; ~1,100 tests pass; 100% branch coverage on every decision-making module (`validation`, `router`, `agent`, `fiat`, `diffing`, `persistence`, `pipeline`). Two live eval runs exist: `gpt-5.6-luna` at high detail (all metrics vacuous — model too strong for the synthetic set) and `gpt-5.4-nano` at low detail / 90 DPI (real repairs, real findings; see `eval/report.md` and `BUILD_REPORT.md`).
 
-- **`InvoiceAudit_Specification.md` â€” v2.1, externally reviewed and APPROVED FOR IMPLEMENTATION.** The source of truth. Read it first. Its header lists sections the reviewer explicitly endorsed â€” do not "improve" those away.
-- `InvoiceAudit_Technical_Plan.md` â€” **v2.0, current, derived from spec v2.1.** File layout, module signatures, the loop's exact order of operations, test matrices, implementation order M1â†’M4. **Awaiting review â€” no code until it's reviewed** (reviewer directive, not a suggestion).
-- `InvoiceAudit_Specification_v1.1_reviewer_variant.md` â€” an independently-written single-retry variant. Reference only; do not build from it.
+Beyond the spec, a **FastAPI backend (`src/invoiceaudit/api/`) and React frontend (`frontend/`)** were added on explicit user direction — a second recorded non-goal override, like Docker (D-1). The API imports the pipeline, never the reverse. `INVOICEAUDIT_STUB_EXTRACTOR=1` serves scripted extractions (no key, no spend) for demos and E2E.
+
+Documents:
+
+- **`InvoiceAudit_Specification.md` — v2.1, externally reviewed and APPROVED FOR IMPLEMENTATION.** The source of truth. Its header lists sections the reviewer explicitly endorsed — do not "improve" those away.
+- `InvoiceAudit_Technical_Plan.md` — v2.0, derived from spec v2.1; §12 records live findings (O-1/O-3/O-5 resolved).
+- `BUILD_REPORT.md` — per-phase account of what was built, bugs hit, and honest gaps.
+- `InvoiceAudit_Specification_v1.1_reviewer_variant.md` — reference only; do not build from it.
 
 ## The architecture in one paragraph
 
@@ -30,20 +35,30 @@ M4 gates on both directions: agentic must not lower auto-accept precision below 
 
 ## Stack (confirmed â€” don't re-litigate)
 
-Python 3.12 via `uv` Â· Pydantic v2 Â· OpenAI `gpt-5.6-luna` (Responses API) Â· `pypdfium2` for PDFâ†’image Â· WeasyPrint + Jinja2 for dataset generation Â· `rapidfuzz` Â· `typer` Â· `pytest` Â· Docker Compose + devcontainer.
+Python 3.12 via `uv` · Pydantic v2 · OpenAI Responses API (model set in `config.toml`; currently `gpt-5.4-nano` for the degradation experiment, previously `gpt-5.6-luna`) · `pypdfium2` for PDF→image · WeasyPrint + Jinja2 for dataset generation · `rapidfuzz` · `typer` · `pytest` · Docker Compose + devcontainer · **FastAPI + uvicorn** (API) · **React + Vite + TypeScript, Playwright** (frontend, Node on host).
 
-Note there is **no local Python interpreter** on this machine (`python` is the Microsoft Store stub) â€” everything runs in the container.
+`python` on this machine is the Microsoft Store stub, but **`uv run` works on the host** and is the fastest loop for tests and the API server. Only WeasyPrint (dataset generation) genuinely needs the container. Port 8000 is occupied on this machine — the API defaults to **8043**.
 
-## Commands (per NFR-4 â€” implement these, don't invent others)
+## Commands (per NFR-4 — implement these, don't invent others)
 
 ```bash
+# host (fast loop)
+uv run pytest                                    # full suite, no network needed
+uv run pytest tests/test_validation.py -q        # single module
+uv run python -m invoiceaudit serve              # HTTP API on :8043 (+ frontend/dist if built)
+INVOICEAUDIT_STUB_EXTRACTOR=1 uv run python -m invoiceaudit serve   # demo/E2E mode, no key, no spend
+
+# container (needed for WeasyPrint / dataset generation)
 docker compose run --rm app python -m invoiceaudit run <path>              # agentic (default)
 docker compose run --rm app python -m invoiceaudit run <path> --no-repair  # single-pass baseline
 docker compose run --rm app python -m invoiceaudit generate-dataset        # PDFs + labels
-docker compose run --rm app python -m invoiceaudit eval                    # both paths -> eval/report.md
+docker compose run --rm app python -m invoiceaudit eval                    # 3 arms -> eval/report.md
 docker compose run --rm app pytest
-docker compose run --rm app pytest tests/test_validation.py::test_v1_line_sum  # single test
-docker compose run --rm app streamlit run review_ui/app.py                 # optional module 7
+
+# frontend (from frontend/)
+npm run dev            # Vite dev server on :5173, proxies /api -> :8043
+npm run build          # typecheck + build to frontend/dist (served by the API)
+npx playwright test    # E2E: launches its own stub-mode server on :8043
 ```
 
 Config is split (plan D-2): `config.toml` holds tunables (model, Ï„ default 0.80, materiality M default 10,000.00, tolerances, warning policy) and is committed; `.env` holds `OPENAI_API_KEY` only and is gitignored. **Monetary and tolerance values are strings in TOML** â€” a bare `0.02` is an IEEE-754 float and injects one into the financial path via the config file.
@@ -55,7 +70,9 @@ Five-stage pipeline, plus an optional UI. The design point is that the LLM's out
 ```
 ingestion -> extractor -> validator -> router -> outputs
                                                    ^
-                                        eval harness imports the pipeline
+                              eval harness imports the pipeline
+                              HTTP API (module 8) imports the pipeline
+                              React frontend talks ONLY to the API
 ```
 
 1. **Ingestion** â€” PDF pages rendered to images at ~150â€“200 DPI (pypdfium2 or pdf2image); `.pdf/.png/.jpg/.jpeg/.webp`. All pages of one file = one invoice. Corrupt input must yield a `PipelineResult` with decision `REVIEW`, never an exception escaping the pipeline.
@@ -69,6 +86,8 @@ ingestion -> extractor -> validator -> router -> outputs
 - Modules 1â€“4 are independently testable; the pipeline must not import the eval code (module 5 imports the pipeline, never the reverse).
 - The **validator contains zero LLM calls and zero I/O** â€” pure function, same input â†’ same output, unit-testable from plain fixtures. This is the core of the project; treat any I/O or model call added here as a defect.
 - Nothing in modules 1â€“5 may depend on the optional Streamlit UI.
+- **The HTTP API (`invoiceaudit/api/`) is a caller of the pipeline, exactly like the CLI.** Nothing in modules 1â€“5 imports it (tested in `test_api.py`). It adds transport and a job store, never business logic; the store owns the V7 `seen` set the same way the batch loop does. Money leaves the API as `model_dump(mode="json")` â€” Decimal-as-string on the wire, and the frontend renders those strings verbatim (never parses money into a JS number).
+- The eval runner binds per-arm configs INTO the extractor via `with_config()` â€” tool availability is decided inside the extractor from the config it holds, so swapping only the config passed to `run_agent` silently breaks the ablation arm (live bug, fixed; regression tests exist).
 
 ## Non-negotiable implementation rules
 

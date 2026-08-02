@@ -139,6 +139,40 @@ Outputs land in `output/accepted/` (clean records, ERP-ready), `output/review/`
 (full result plus the repair trace and source image), and
 `output/run_summary.json`.
 
+## Web UI
+
+![invoice list](docs/screenshots/list.png)
+![invoice detail with audit trail](docs/screenshots/detail.png)
+
+A FastAPI backend + React frontend wrap the same pipeline — upload an invoice
+in the browser, watch the decision land, and inspect the full audit trail
+(violations, repair iterations, tool calls, the model's own account of each
+fix) beside the page image. The API is a *caller* of the pipeline, exactly
+like the CLI: no business logic lives in it, and money crosses the wire as
+Decimal-serialized strings, never JSON numbers.
+
+```bash
+# backend (host Python via uv; port 8043)
+uv run python -m invoiceaudit serve
+
+# demo mode — scripted extractor, no API key, zero spend
+INVOICEAUDIT_STUB_EXTRACTOR=1 uv run python -m invoiceaudit serve
+
+# frontend dev (from frontend/; proxies /api to :8043)
+npm install && npm run dev
+
+# production-ish: build once, FastAPI serves the bundle itself
+npm run build && cd .. && uv run python -m invoiceaudit serve
+
+# end-to-end test — spins up its own stub-mode server, uploads through the
+# real browser, asserts decision, audit trail, and duplicate detection
+npx playwright test
+```
+
+The upload form has an agentic / single-pass toggle (FR-4.7: the same code
+path with the iteration budget zeroed), so the A/B comparison is visible
+interactively, not just in the eval report.
+
 ## Results — and why they don't prove the thing the project is about
 
 Full detail in [`eval/report.md`](eval/report.md); machine-readable figures in
