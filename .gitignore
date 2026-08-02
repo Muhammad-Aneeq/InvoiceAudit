@@ -26,6 +26,12 @@ dataset/labels/
 !dataset/documents/.gitkeep
 !dataset/labels/.gitkeep
 
+# Frontend
+node_modules/
+frontend/test-results/
+frontend/playwright-report/
+frontend/playwright/.cache/
+
 # OS
 Thumbs.db
 .DS_Store
