@@ -7,10 +7,10 @@ What this proves and what it does not:
   JPEG-compressed, noisy) through ingestion, the extractor seam, the pipeline,
   and out to valid on-disk JSON with money as exact Decimal strings.
 
-  NOT PROVEN â€” that the real model returns a usable record from that image.
-  That needs OPENAI_API_KEY and is task P1.6, currently blocked. The provider
-  is faked at the `VisionExtractor` seam here, so everything except the model
-  itself is exercised.
+  PROVEN only under `-m integration` â€” that the real model returns a usable
+  record from that image (task P1.6). Everywhere else the provider is faked at
+  the `VisionExtractor` seam, so everything except the model itself is
+  exercised with no key and no spend.
 
 The degraded fixture is built with Pillow + pypdfium2 + numpy only, so this
 gate runs on the host without WeasyPrint.
@@ -38,10 +38,52 @@ runner = CliRunner()
 
 @pytest.fixture
 def scanned_invoice(tmp_path: Path) -> Path:
-    """A real degraded scan: rotated, JPEG-compressed, noisy."""
+    """A real degraded scan: rotated, JPEG-compressed, noisy.
+
+    The page is BLANK. That is deliberate and sufficient here: every test using
+    this fixture fakes the provider at the `VisionExtractor` seam, so what is
+    under test is ingestion + pipeline + serialisation, not reading. Keeping it
+    Pillow-only is what lets this gate run on the host without WeasyPrint.
+
+    The live test must NOT use this — see `scanned_real_invoice`.
+    """
     source = tmp_path / "clean.pdf"
     Image.new("RGB", (850, 1100), "white").save(source, format="PDF")
     return degrade_pdf(source, tmp_path / "invoice_scan.jpg", seed=1)
+
+
+@pytest.fixture
+def scanned_real_invoice(tmp_path: Path) -> tuple[Path, dict]:
+    """A degraded scan of a document that actually has an invoice on it.
+
+    Returns the scan and its ground-truth label.
+
+    `scanned_invoice` cannot serve the live test: a blank page has no line
+    items, so a correct extractor raises `ExtractionError` and the test fails
+    while the code is behaving exactly as specified. Worse, the test would only
+    pass against a model that HALLUCINATES an invoice onto an empty page —
+    precisely the behaviour this project exists to prevent.
+
+    Real documents need WeasyPrint (`generate-dataset`) and are gitignored, so
+    skip rather than fail when they are absent. This test already requires a
+    live API key; requiring a generated dataset is the same kind of
+    precondition.
+    """
+    documents = Path("dataset/documents")
+    labels = Path("dataset/labels")
+    candidates = sorted(documents.glob("synth_*.pdf"))
+    if not candidates:
+        pytest.skip(
+            "no generated dataset; run `generate-dataset` (needs WeasyPrint) first"
+        )
+
+    source = candidates[0]
+    label_path = labels / f"{source.stem}.json"
+    if not label_path.exists():
+        pytest.skip(f"dataset document {source.name} has no matching label")
+
+    scan = degrade_pdf(source, tmp_path / "invoice_scan.jpg", seed=1)
+    return scan, json.loads(label_path.read_text(encoding="utf-8"))
 
 
 class TestM1Gate:
@@ -183,7 +225,9 @@ class TestM1GateLive:
     """The half of the gate that needs a real provider (task P1.6)."""
 
     @pytest.mark.integration
-    def test_live_extraction_from_a_scanned_image(self, scanned_invoice: Path):
+    def test_live_extraction_from_a_scanned_image(
+        self, scanned_real_invoice: tuple[Path, dict]
+    ):
         """Deselected by default. Run with:
             pytest -m integration
         after setting OPENAI_API_KEY. Closes O-3 and O-5.
@@ -191,12 +235,35 @@ class TestM1GateLive:
         from invoiceaudit.config import load_config
         from invoiceaudit.extract.openai_extractor import OpenAIExtractor
 
+        scan, label = scanned_real_invoice
+
         cfg = load_config()
         extractor = OpenAIExtractor(cfg)
-        result = extractor.extract(load_pages(scanned_invoice, cfg.ingestion))
+        result = extractor.extract(load_pages(scan, cfg.ingestion))
 
-        assert isinstance(result.record, InvoiceRecord)
-        assert isinstance(result.record.total, Decimal)
+        record = result.record
+        assert isinstance(record, InvoiceRecord)
+        assert record.line_items, "a real invoice must yield line items"
+
+        # Money must survive the boundary as exact Decimal, never a float.
+        assert isinstance(record.total, Decimal)
+        assert isinstance(record.subtotal, Decimal)
+        assert record.total > 0
+        assert all(isinstance(item.amount, Decimal) for item in record.line_items)
+
+        # Deliberately NOT asserted: that the values match ground truth. This
+        # test answers "does the provider return a usable record" (O-3), and
+        # the committed config is sometimes a DEGRADED one (low detail / 90 DPI)
+        # chosen precisely to induce misreads. Accuracy against labels is the
+        # eval harness's job, measured over 32 documents with a tolerance —
+        # asserting it on one live call would make this test a flaky proxy for
+        # model quality. Printed instead, so a run still tells you what it saw.
+        print(
+            f"\nO-3 extracted vs label: "
+            f"total {record.total} vs {label['total']}, "
+            f"lines {len(record.line_items)} vs {len(label['line_items'])}"
+        )
+
         # O-5: record the measured image-token cost against the ~2,500 estimate.
         assert result.input_tokens > 0
-        print(f"\nO-5 measured input tokens for one page: {result.input_tokens}")
+        print(f"O-5 measured input tokens for one page: {result.input_tokens}")

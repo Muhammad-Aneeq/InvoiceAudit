@@ -11,11 +11,16 @@
 [model]
 provider = "openai"
 # gpt-5.4-nano  $0.20/$1.25  <- current (degradation experiment: weak model + low detail)
-# gpt-5.6-luna  $0.20/$1.20      baseline used for the first eval run
+# gpt-5.6-luna  $0.20/$1.20      baseline: full-fidelity config (high detail, 175 DPI)
 # gpt-5.6-terra $2.00/$12.00     balanced; the eventual default for real eval runs
 # gpt-5.6-sol   $5.00/$30.00     quality-comparison arm
 # IMPORTANT: changing this means changing [pricing] below to match, or every
 # cost figure in run_summary.json and the eval report is silently wrong.
+#
+# These three values (model + image_detail + dpi) move TOGETHER. The degraded
+# trio is what makes the repair loop visible at all; at luna/high/175 the
+# extractor makes no mistakes and the loop has nothing to do. Mixing the two
+# configurations produces numbers that compare to nothing.
 name = "gpt-5.4-nano"
 image_detail = "low"               # DELIBERATELY degraded (was "high") to induce misreads
 max_retries = 3                    # FR-2.6

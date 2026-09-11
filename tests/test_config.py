@@ -57,7 +57,8 @@ class TestRepoConfigLoads:
         """The shipped config.toml must actually parse."""
         cfg = load_config(REPO_CONFIG)
         # Degradation experiment: weak model + low detail + 90 DPI, to induce
-        # the misreads the repair loop exists to fix.
+        # the misreads the repair loop exists to fix. The full-fidelity luna
+        # baseline is archived in eval/baseline_luna_high/.
         assert cfg.model.name == "gpt-5.4-nano"
         assert cfg.model.image_detail == "low"
         assert cfg.ingestion.dpi == 90
