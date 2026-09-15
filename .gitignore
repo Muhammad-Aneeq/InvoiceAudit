@@ -32,6 +32,16 @@ frontend/test-results/
 frontend/playwright-report/
 frontend/playwright/.cache/
 
+# Demo recording — local only.
+# videos/ holds raw screen captures (100s of MB; GitHub hard-rejects >100MB
+# per file). The Playwright demo harness drives the REAL-mode server to record
+# footage and is a personal recording tool, not part of the project.
+videos/
+*.mp4
+*.webm
+frontend/demo.config.ts
+frontend/e2e-demo/
+
 # OS
 Thumbs.db
 .DS_Store
